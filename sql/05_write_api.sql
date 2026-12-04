@@ -83,13 +83,15 @@ BEGIN
             );
         END IF;
 
-        -- Dimensions: all required
+        -- Dimensions: declared dimensions are nullable. A missing key is written
+        -- as SQL NULL so registers can model optional dimensions.
         FOR dim_key, dim_type IN SELECT key, value FROM jsonb_each_text(reg.dimensions) ORDER BY key
         LOOP
-            IF mov->>dim_key IS NULL THEN
-                RAISE EXCEPTION 'dimension "%" is required', dim_key;
+            IF mov ? dim_key AND mov->>dim_key IS NOT NULL THEN
+                tuple := tuple || ', ' || format('%L::%s', mov->>dim_key, dim_type);
+            ELSE
+                tuple := tuple || format(', NULL::%s', dim_type);
             END IF;
-            tuple := tuple || ', ' || format('%L::%s', mov->>dim_key, dim_type);
         END LOOP;
 
         -- Resources: default to 0 if absent

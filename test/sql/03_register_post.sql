@@ -199,13 +199,14 @@ SELECT throws_ok(
 );
 
 -- ============================================================
--- TEST: Validation - missing dimension
+-- TEST: Optional dimension - omitted key is stored as NULL
 -- ============================================================
-SELECT throws_ok(
-    $$SELECT accum.register_post('inv', '{"recorder":"x","period":"2026-04-18","warehouse":1,"quantity":1,"amount":1}')$$,
-    NULL,
-    NULL,
-    'Missing dimension "product" should raise error'
+SELECT accum.register_post('inv', '{"recorder":"x","period":"2026-04-18","warehouse":1,"quantity":1,"amount":1}');
+
+SELECT is(
+    (SELECT product FROM accum.inv_movements WHERE recorder = 'x'),
+    NULL::int,
+    'Missing dimension should be stored as NULL'
 );
 
 -- ============================================================

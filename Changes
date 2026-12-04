@@ -1,3 +1,7 @@
+1.3.0   2026-12-04
+    - Optional dimensions: register_post writes missing declared dimensions as NULL
+    - Public API tests for optional dimensions and ledger registers
+
 Revision history for PostgreSQL extension pg_accumulator
 
 1.1.3   2026-04-20
