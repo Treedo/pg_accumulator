@@ -1,0 +1,46 @@
+name: CI — Python package
+
+on:
+  push:
+    branches: [main]
+    paths: ["packages/python/**"]
+  pull_request:
+    paths: ["packages/python/**"]
+  workflow_dispatch:
+
+jobs:
+  python:
+    name: pgaccumulator — tests against the extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build PostgreSQL image with pg_accumulator
+        run: docker build -f docker/Dockerfile.pg16 -t pg-accumulator-ci .
+
+      - name: Start PostgreSQL
+        run: |
+          docker run -d --name pg -p 5432:5432 \
+            -e POSTGRES_USER=pgacc -e POSTGRES_PASSWORD=pgacc -e POSTGRES_DB=pgacc_test \
+            pg-accumulator-ci \
+            postgres -c shared_preload_libraries='pg_accumulator' \
+                     -c pg_accumulator.background_workers=1
+          for i in $(seq 1 30); do
+            docker exec pg pg_isready -U pgacc -d pgacc_test && break
+            sleep 1
+          done
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: packages/python/pgaccumulator/pyproject.toml
+
+      - name: Install package (test extras)
+        run: pip install -e "packages/python/pgaccumulator[test]"
+
+      - name: Run tests
+        env:
+          PGACCUMULATOR_TEST_DB: postgresql+asyncpg://pgacc:pgacc@localhost:5432/pgacc_test
+          PGACCUMULATOR_EXT_TEST_DB: postgresql+asyncpg://pgacc:pgacc@localhost:5432/pgacc_test
+        run: pytest -q packages/python/pgaccumulator/tests

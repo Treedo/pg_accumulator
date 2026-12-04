@@ -1,0 +1,36 @@
+name: Release — PyPI (pgaccumulator)
+
+on:
+  push:
+    tags: ["py-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  pypi:
+    name: Build and publish the pgaccumulator Python package
+    runs-on: ubuntu-latest
+    environment: pypi
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build sdist and wheel
+        run: |
+          pip install build twine
+          python -m build packages/python/pgaccumulator --outdir dist
+          twine check dist/*
+
+      - name: Assert package data
+        run: |
+          python -m zipfile -l dist/pgaccumulator-*.whl | grep -q "pgaccumulator/data/core.sql"
+          python -m zipfile -l dist/pgaccumulator-*.whl | grep -q "pgaccumulator/py.typed"
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
